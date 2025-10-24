@@ -1,13 +1,29 @@
 {
   "name": "wf",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Workflowy CLI for terminal-based node management",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "wf": "./dist/index.js"
+  },
   "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/index.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "keywords": [],
+  "keywords": ["workflowy", "cli", "productivity", "notes"],
   "author": "",
   "license": "ISC",
-  "packageManager": "pnpm@10.19.0"
+  "packageManager": "pnpm@10.19.0",
+  "dependencies": {
+    "commander": "^12.1.0",
+    "@inquirer/prompts": "^7.2.0",
+    "chalk": "^5.4.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "tsx": "^4.19.2",
+    "@types/node": "^22.10.5"
+  }
 }
