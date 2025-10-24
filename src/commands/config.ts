@@ -1,100 +1,129 @@
+/**
+ * Configuration command handler for the Workflowy CLI.
+ * Provides interactive API key setup with validation and retry logic.
+ */
+
 import { password, confirm } from '@inquirer/prompts';
 import chalk from 'chalk';
 import { loadConfig, saveConfig } from '../lib/config-manager.js';
 import { validateApiKey } from '../lib/api-client.js';
+import { validateApiKeyFormat } from '../lib/validators.js';
+import { sleepWithBackoff, promptForRetry } from '../lib/retry-handler.js';
+import { getErrorMessage } from '../lib/error-handler.js';
+import { MAX_RETRY_ATTEMPTS } from '../lib/constants.js';
 
-export async function configCommand(): Promise<void> {
-  try {
-    const existingKey = await loadConfig();
+/**
+ * Checks if configuration exists and prompts for overwrite confirmation.
+ *
+ * @returns `true` if should proceed with configuration, `false` if cancelled
+ */
+async function checkExistingConfig(): Promise<boolean> {
+  const existingKey = await loadConfig();
 
-    if (existingKey) {
-      const shouldOverwrite = await confirm({
-        message: 'Configuration file already exists. Do you want to overwrite it?',
-        default: false,
-      });
+  if (!existingKey) {
+    return true;
+  }
 
-      if (!shouldOverwrite) {
-        console.log(chalk.yellow('Configuration cancelled.'));
+  const shouldOverwrite = await confirm({
+    message: 'Configuration file already exists. Do you want to overwrite it?',
+    default: false,
+  });
+
+  if (!shouldOverwrite) {
+    console.log(chalk.yellow('Configuration cancelled.'));
+  }
+
+  return shouldOverwrite;
+}
+
+/**
+ * Prompts user for API key with masked input and format validation.
+ *
+ * @returns Trimmed API key string
+ */
+async function promptForApiKey(): Promise<string> {
+  const apiKey = await password({
+    message: 'Enter your Workflowy API key:',
+    mask: '*',
+    validate: validateApiKeyFormat,
+  });
+
+  return apiKey.trim();
+}
+
+/**
+ * Validates API key and saves it to configuration if valid.
+ *
+ * @param apiKey - The API key to validate and save
+ * @returns `true` if validation and save succeeded, `false` otherwise
+ */
+async function validateAndSaveApiKey(apiKey: string): Promise<boolean> {
+  console.log(chalk.gray('Validating API key...'));
+
+  const result = await validateApiKey(apiKey);
+
+  if (result.success) {
+    await saveConfig(apiKey);
+    console.log(chalk.green('✓ API key configured successfully'));
+    return true;
+  }
+
+  console.log(chalk.red(`✗ ${result.error}`));
+  return false;
+}
+
+/**
+ * Main retry loop for API key configuration with exponential backoff.
+ * Continues prompting until validation succeeds or max attempts reached.
+ */
+async function retryLoop(): Promise<void> {
+  let isValid = false;
+  let attempts = 0;
+
+  while (!isValid && attempts < MAX_RETRY_ATTEMPTS) {
+    await sleepWithBackoff(attempts);
+
+    const apiKey = await promptForApiKey();
+    isValid = await validateAndSaveApiKey(apiKey);
+
+    if (!isValid) {
+      attempts++;
+      const shouldContinue = await promptForRetry(attempts, MAX_RETRY_ATTEMPTS);
+      if (!shouldContinue) {
         return;
       }
     }
+  }
+}
 
-    let isValid = false;
-    let attempts = 0;
-    const MAX_ATTEMPTS = 3;
-    const BACKOFF_DELAYS = [0, 2000, 5000]; // milliseconds
-
-    while (!isValid && attempts < MAX_ATTEMPTS) {
-      // Add exponential backoff between attempts (except first)
-      if (attempts > 0) {
-        console.log(chalk.gray(`Waiting ${BACKOFF_DELAYS[attempts] / 1000}s before retry...`));
-        await new Promise(resolve => setTimeout(resolve, BACKOFF_DELAYS[attempts]));
-      }
-      const apiKey = await password({
-        message: 'Enter your Workflowy API key:',
-        mask: '*',
-        validate: (input: string) => {
-          if (!input || input.trim().length === 0) {
-            return 'API key cannot be empty';
-          }
-
-          const trimmed = input.trim();
-
-          // Check length (reasonable bounds for API keys)
-          if (trimmed.length < 20 || trimmed.length > 512) {
-            return 'API key length is invalid';
-          }
-
-          // Validate format - only allow alphanumeric, dash, underscore
-          if (!/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
-            return 'API key contains invalid characters';
-          }
-
-          // Check for control characters
-          if (/[\x00-\x1F\x7F]/.test(trimmed)) {
-            return 'API key contains invalid control characters';
-          }
-
-          return true;
-        },
-      });
-
-      const trimmedKey = apiKey.trim();
-
-      console.log(chalk.gray('Validating API key...'));
-
-      const result = await validateApiKey(trimmedKey);
-
-      if (result.success) {
-        await saveConfig(trimmedKey);
-        console.log(chalk.green('✓ API key configured successfully'));
-        isValid = true;
-      } else {
-        attempts++;
-        console.log(chalk.red(`✗ ${result.error}`));
-
-        if (attempts < MAX_ATTEMPTS) {
-          const shouldRetry = await confirm({
-            message: 'Would you like to try again?',
-            default: true,
-          });
-
-          if (!shouldRetry) {
-            console.log(chalk.yellow('Configuration cancelled.'));
-            return;
-          }
-        } else {
-          console.log(chalk.red('Maximum attempts reached. Configuration failed.'));
-          process.exit(1);
-        }
-      }
+/**
+ * CLI command handler for configuring the Workflowy API key.
+ * Prompts user for API key, validates it against the Workflowy API,
+ * and saves it to ~/.wfrc with secure permissions (0o600).
+ *
+ * Includes:
+ * - Overwrite confirmation for existing config
+ * - Format validation before API call
+ * - Retry logic with exponential backoff (max 3 attempts)
+ * - User-friendly error messages
+ *
+ * @throws Never throws - handles all errors internally and exits process on failure
+ * @example
+ * ```typescript
+ * // Called by Commander.js
+ * program.command('config').action(configCommand);
+ * ```
+ */
+export async function configCommand(): Promise<void> {
+  try {
+    const shouldContinue = await checkExistingConfig();
+    if (!shouldContinue) {
+      return;
     }
+
+    await retryLoop();
   } catch (error) {
-    if (error instanceof Error) {
-      console.error(chalk.red(`Error: ${error.message}`));
-    } else {
-      console.error(chalk.red('An unknown error occurred'));
-    }
+    console.error(chalk.red(`Error: ${getErrorMessage(error)}`));
     process.exit(1);
   }
 }
