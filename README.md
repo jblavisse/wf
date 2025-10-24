@@ -4,6 +4,27 @@
 
 A command-line interface for managing Workflowy nodes using the official API. Create, update, search, and organize your notes without leaving the terminal.
 
+---
+
+**⚠️ STATUS: IN DEVELOPMENT**
+
+This project is currently under active development. The features and commands described below represent the **vision and roadmap** for v1.0.
+
+**What exists now:**
+- Project structure and documentation
+- Architecture design and specifications
+- User stories and technical planning
+
+**Coming soon:**
+- Core implementation
+- CLI commands
+- API integration
+- Testing suite
+
+Star/watch this repo to follow progress!
+
+---
+
 ## Why?
 
 Workflowy's web interface requires browser navigation, mouse interactions, and context switching. For developers and terminal users, this friction slows down rapid note-taking, automation, and scripting workflows.
@@ -14,7 +35,11 @@ Workflowy's web interface requires browser navigation, mouse interactions, and c
 - Visual tree output with completion indicators
 - JSON output for scripts and automation
 
-## Installation
+## Vision
+
+The following sections describe the planned functionality for v1.0.
+
+## Installation _(Coming Soon)_
 
 ```bash
 npm install -g wf
@@ -25,7 +50,7 @@ Verify installation:
 wf --version
 ```
 
-## Quick Start
+## Quick Start _(Planned Features)_
 
 ```bash
 # Configure API key (first time)
@@ -234,72 +259,34 @@ wf tree --json > backup.json
 
 ## Development
 
+### Current Status
+
+This project is in the planning/design phase. Documentation, architecture, and specifications are complete.
+
 ### Setup
 
 ```bash
-git clone https://github.com/yourusername/wf.git
+git clone https://github.com/jblavisse/wf.git
 cd wf
 pnpm install
 ```
 
-### Build
+### Roadmap
 
-```bash
-pnpm build
-```
-
-### Test
-
-```bash
-pnpm test
-```
-
-### Local Development
-
-```bash
-# Link for local testing
-pnpm link --global
-
-# Use locally
-wf --version
-```
-
-## Troubleshooting
-
-### Common Issues
-
-**Authentication fails:**
-- Verify API key is valid: check Workflowy account settings
-- Ensure `WORKFLOWY_API_KEY` env var is set or `~/.wfrc` exists
-- Check file permissions: `chmod 600 ~/.wfrc`
-
-**Commands timeout:**
-- Check internet connectivity
-- Verify Workflowy API status
-- Increase timeout: `wf <command> --timeout 60000`
-
-**Tree view renders incorrectly:**
-- Ensure terminal supports Unicode
-- Use `--no-color` flag if colors cause issues
-- Try compact mode: `wf tree --compact`
-
-**Node not found:**
-- Verify node ID is correct: `wf get <id>`
-- Check current context: `wf pwd`
-- Search for node: `wf search "text"`
+- [ ] Core TypeScript setup (tsconfig, build tooling)
+- [ ] API client implementation (Axios + Workflowy API)
+- [ ] Commander.js command structure
+- [ ] CRUD operations (create, read, update, delete)
+- [ ] Context navigation system
+- [ ] Tree visualization with treeify
+- [ ] Search & filter functionality
+- [ ] Testing suite (unit, integration, E2E)
+- [ ] Error handling & validation
+- [ ] npm package publishing
 
 ## License
 
 MIT
-
-## Contributing
-
-Contributions welcome!
-
-- **Issues**: Report bugs or request features via GitHub Issues
-- **Pull Requests**: Fork, create feature branch, submit PR with clear description
-- **Code Style**: Follow existing TypeScript/ESLint conventions
-- **Tests**: Add tests for new features
 
 ---
 
