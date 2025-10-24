@@ -27,7 +27,7 @@ export async function validateApiKey(apiKey: string): Promise<ValidationResult> 
 
     return {
       success: false,
-      error: `API returned unexpected status: ${response.status}`
+      error: 'Unable to validate API key. Please try again later.'
     };
   } catch (error) {
     if (error instanceof Error) {
@@ -39,7 +39,7 @@ export async function validateApiKey(apiKey: string): Promise<ValidationResult> 
       }
       return {
         success: false,
-        error: `Network error: ${error.message}`
+        error: 'Connection failed. Please check your internet connection and try again.'
       };
     }
     return {

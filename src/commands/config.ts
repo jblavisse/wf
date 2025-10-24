@@ -22,8 +22,14 @@ export async function configCommand(): Promise<void> {
     let isValid = false;
     let attempts = 0;
     const MAX_ATTEMPTS = 3;
+    const BACKOFF_DELAYS = [0, 2000, 5000]; // milliseconds
 
     while (!isValid && attempts < MAX_ATTEMPTS) {
+      // Add exponential backoff between attempts (except first)
+      if (attempts > 0) {
+        console.log(chalk.gray(`Waiting ${BACKOFF_DELAYS[attempts] / 1000}s before retry...`));
+        await new Promise(resolve => setTimeout(resolve, BACKOFF_DELAYS[attempts]));
+      }
       const apiKey = await password({
         message: 'Enter your Workflowy API key:',
         mask: '*',
@@ -31,6 +37,24 @@ export async function configCommand(): Promise<void> {
           if (!input || input.trim().length === 0) {
             return 'API key cannot be empty';
           }
+
+          const trimmed = input.trim();
+
+          // Check length (reasonable bounds for API keys)
+          if (trimmed.length < 20 || trimmed.length > 512) {
+            return 'API key length is invalid';
+          }
+
+          // Validate format - only allow alphanumeric, dash, underscore
+          if (!/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
+            return 'API key contains invalid characters';
+          }
+
+          // Check for control characters
+          if (/[\x00-\x1F\x7F]/.test(trimmed)) {
+            return 'API key contains invalid control characters';
+          }
+
           return true;
         },
       });

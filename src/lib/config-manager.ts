@@ -1,6 +1,6 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { readFile, writeFile, chmod } from 'node:fs/promises';
+import { readFile, writeFile, rename, unlink } from 'node:fs/promises';
 import type { Config } from '../types/index.js';
 
 export function getConfigPath(): string {
@@ -10,11 +10,25 @@ export function getConfigPath(): string {
 export async function saveConfig(apiKey: string): Promise<void> {
   const configPath = getConfigPath();
   const config: Config = { apiKey };
+  const tempPath = `${configPath}.tmp.${Date.now()}`;
 
   try {
-    await writeFile(configPath, JSON.stringify(config, null, 2), 'utf-8');
-    await chmod(configPath, 0o600);
+    // Write to temp file with secure permissions
+    await writeFile(tempPath, JSON.stringify(config, null, 2), {
+      mode: 0o600,
+      encoding: 'utf-8'
+    });
+
+    // Atomic rename
+    await rename(tempPath, configPath);
   } catch (error) {
+    // Clean up temp file if it exists
+    try {
+      await unlink(tempPath);
+    } catch {
+      // Ignore cleanup errors
+    }
+
     if (error instanceof Error) {
       throw new Error(`Failed to save config: ${error.message}`);
     }
@@ -27,7 +41,24 @@ export async function loadConfig(): Promise<string | null> {
 
   try {
     const content = await readFile(configPath, 'utf-8');
-    const config: Config = JSON.parse(content);
+    const parsed = JSON.parse(content);
+
+    // Validate JSON structure
+    if (!parsed || typeof parsed !== 'object') {
+      throw new Error('Invalid config format: not an object');
+    }
+
+    // Prevent prototype pollution
+    if ('__proto__' in parsed || 'constructor' in parsed || 'prototype' in parsed) {
+      throw new Error('Invalid config: suspicious properties detected');
+    }
+
+    // Validate apiKey field
+    if (typeof parsed.apiKey !== 'string') {
+      throw new Error('Invalid config: apiKey must be a string');
+    }
+
+    const config: Config = { apiKey: parsed.apiKey };
     return config.apiKey || null;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
